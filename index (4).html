@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>かかりつけシール印刷</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 調剤室の道具。静かで迷わない
+   IDEA: 手帳に貼るシールそのものを実寸比で見ながら作る
+   PICTURE: 右側のシールプレビュー（印刷と同じ要素）
+   COLOUR/TYPE: 白地・墨色・アクセント1色、Noto Sans JP
+   LAYOUT: 左に入力、右にプレビュー。600px以下は縦積み */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f8,#12161b);--card:light-dark(#fff,#1b2128);--ink:light-dark(#16202a,#e6ebf0);--mute:light-dark(#5b6773,#9aa6b2);--line:light-dark(#d9dee4,#2c343d);--ac:light-dark(#0b6e99,#5bb8e0);--warn:#c0392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:26px;line-height:1.2;margin:0}
+h2{font-size:15px;margin:0 0 10px;color:var(--ac)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#printArea{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+<style>
+header{padding:20px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
+header p{margin:0;color:var(--mute);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding:12px max(4vw,16px) 40px;max-width:1240px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+input,textarea,select{width:100%;font:16px "Noto Sans JP",sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:96px;resize:vertical;line-height:1.5}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px}
+.chk label{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:14px;min-height:32px}
+.chk input{width:18px;height:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{font:13px "Noto Sans JP",sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:34px}
+.chips button:hover{border-color:var(--ac)}
+details summary{cursor:pointer;font-size:13px;color:var(--mute);margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:10px;border:0;background:var(--ac);color:#fff;font:700 17px "Noto Sans JP",sans-serif;cursor:pointer}
+.btn.sub{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;font-size:15px;min-height:44px}
+.side{position:sticky;top:12px;align-self:start}
+.stage{background:repeating-linear-gradient(45deg,var(--bg) 0 8px,var(--card) 8px 16px);border:1px solid var(--line);border-radius:12px;height:300px;display:grid;place-items:center;overflow:hidden;position:relative}
+.dim{position:absolute;right:10px;bottom:8px;font-size:12px;color:var(--mute)}
+#msg{min-height:22px;font-size:13px;margin:8px 0;color:var(--mute)}
+#msg.ng{color:var(--warn);font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.help{font-size:14px;color:var(--mute)}
+.phs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.phs label{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;min-height:48px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-size:15px;font-weight:500;cursor:pointer;background:var(--bg)}
+.phs label:has(input:checked){border-color:var(--ac);outline:2px solid var(--ac);font-weight:700}
+.phs input{width:18px;height:18px}
+.fixed{margin-top:12px;padding:12px;border-radius:8px;background:var(--bg);font-size:14px;line-height:1.7}
+.fixed small{display:block;color:var(--mute);font-size:12px}
+.help ol{padding-left:1.3em;margin:6px 0}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}}
+@media(max-width:420px){.row3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ラベル本体（プレビューと印刷で共通） */
+.lbl{background:#fff;color:#000;font-family:"Noto Sans JP",sans-serif;overflow:hidden;display:flex;flex-direction:column;line-height:1.25;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.lbl .in{flex:1;display:flex;flex-direction:column;border:.35mm solid #000;border-radius:1.2mm;padding:1mm 1.6mm;overflow:hidden}
+.lbl .hd{display:flex;justify-content:space-between;align-items:baseline;gap:1mm;border-bottom:.3mm solid #000;padding-bottom:.6mm;font-weight:900;white-space:nowrap}
+.lbl .hd span{flex:none}.lbl .hd small{font-weight:500;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.lbl .nm{font-weight:700;margin-top:.6mm;white-space:nowrap;overflow:hidden}
+.lbl .nm span{font-weight:500}
+.lbl .inf{display:flex;flex-wrap:wrap;gap:0 2.2mm}.lbl .inf b{font-weight:400;white-space:nowrap}
+.lbl .hrs{display:flex;gap:1.5mm}.lbl .hrs span{flex:none}
+.lbl .memo{flex:1;margin-top:.8mm;padding-top:.6mm;border-top:.25mm dashed #000;white-space:pre-wrap;word-break:break-all;overflow:hidden}
+</style>
+<header>
+  <h1>かかりつけ薬剤師 シール印刷</h1>
+  <p>メモを書いて CL-E300 で印刷、お薬手帳に貼る用です。</p>
+</header>
+<main>
+<div>
+  <section class="card">
+    <h2>1. 印字する内容（毎回）</h2>
+    <div class="row">
+      <div><label for="pt">患者名（任意）</label><input id="pt" placeholder="例：山田 花子"></div>
+      <div><label for="dt">同意日・記載日</label><input id="dt" type="date"></div>
+    </div>
+    <label for="memo">メモ</label>
+    <textarea id="memo" placeholder="例：お薬のことはいつでもご相談ください。夜間・休日も上記へお電話ください。"></textarea>
+    <div class="chips" id="chips"></div>
+    <details><summary>定型文を編集（1行に1つ）</summary><textarea id="tpl"></textarea></details>
+    <div class="chk">
+      <label><input type="checkbox" id="sPt" checked>患者名</label>
+      <label><input type="checkbox" id="sDt" checked>日付</label>
+      <label><input type="checkbox" id="sAdr" checked>住所</label>
+      <label><input type="checkbox" id="sTel" checked>TEL・FAX</label>
+      <label><input type="checkbox" id="sHrs" checked>営業時間</label>
+      <label><input type="checkbox" id="sMemo" checked>メモ</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. かかりつけ薬剤師・薬局</h2>
+    <div class="phs" id="phs" role="radiogroup" aria-label="薬剤師">
+      <label><input type="radio" name="ph" value="森山 悠貴" checked>森山 悠貴</label>
+      <label><input type="radio" name="ph" value="髙橋 裕子">髙橋 裕子</label>
+      <label><input type="radio" name="ph" value="other">その他</label>
+    </div>
+    <input id="phOther" placeholder="薬剤師名を入力" hidden>
+    <label for="title">見出し</label><input id="title" value="かかりつけ薬剤師">
+    <h2 style="margin-top:16px">3. 薬局情報（このブラウザに保存）</h2>
+    <label for="shName">薬局名</label><input id="shName">
+    <label for="shAdr">住所</label><input id="shAdr">
+    <div class="row">
+      <div><label for="shTel">TEL</label><input id="shTel" inputmode="tel"></div>
+      <div><label for="shFax">FAX</label><input id="shFax" inputmode="tel"></div>
+    </div>
+    <label for="shHours">営業時間（1行ずつ印字）</label><textarea id="shHours" style="min-height:64px"></textarea>
+    <button type="button" class="btn sub" id="shReset" style="margin-top:10px">みずほ薬局 茂原店に戻す</button>
+  </section>
+
+  <section class="card">
+    <h2>4. シールのサイズ</h2>
+    <label for="preset">ラベル（CL-E300・90mm幅の連続ラベル）</label>
+    <select id="preset">
+      <option value="auto">90mm幅・長さ自動（内容に合わせて伸びる）</option>
+      <option value="90,40">90 × 40 mm（長さ固定）</option>
+      <option value="90,50">90 × 50 mm（長さ固定）</option>
+      <option value="90,60">90 × 60 mm（長さ固定）</option>
+      <option value="custom">カスタム</option>
+    </select>
+    <div class="row3">
+      <div><label for="w">横 (mm)</label><input id="w" type="number" min="15" max="200" step="1" value="90"></div>
+      <div><label for="h">長さ (mm)</label><input id="h" type="number" min="10" max="200" step="1" value="40"></div>
+      <div><label for="pad">余白 (mm)</label><input id="pad" type="number" min="0" max="8" step=".5" value="1.5"></div>
+    </div>
+    <div class="row3">
+      <div><label for="fmax">メモ文字 (pt)</label><input id="fmax" type="number" min="5" max="20" step=".5" value="10"></div>
+      <div><label for="copies">枚数</label><input id="copies" type="number" min="1" max="50" value="1"></div>
+    </div>
+    <div class="row3">
+      <div><label for="ox">ずれ補正 横 (mm)</label><input id="ox" type="number" min="-10" max="10" step=".5" value="0"></div>
+      <div><label for="oy">ずれ補正 縦 (mm)</label><input id="oy" type="number" min="-10" max="10" step=".5" value="0"></div>
+    </div>
+  </section>
+</div>
+
+<aside class="side">
+  <section class="card">
+    <h2>プレビュー</h2>
+    <div class="stage" id="stage"><div id="prev"></div><span class="dim" id="dim"></span></div>
+    <div id="msg"></div>
+    <div class="acts">
+      <button class="btn" id="print">印刷する</button>
+      <button class="btn sub" id="clear">メモを消す</button>
+    </div>
+  </section>
+  <section class="card help">
+    <h2>CL-E300 で印刷する手順</h2>
+    <ol>
+      <li><b>最初の1回だけ：</b>Windowsの「プリンターの基本設定」で CL-E300 の用紙を <b>幅90mm・連続紙</b>（ラベル間のすき間なし）にする</li>
+      <li>「印刷する」→ 送信先に CL-E300 を選ぶ</li>
+      <li>「詳細設定」で 余白「なし」、倍率「100%」、ヘッダーとフッター オフ</li>
+    </ol>
+    <b>長さ自動がうまくいかないとき</b>（毎回同じ長さで出る・白紙が長く出る など）は、ドライバが用紙の長さを固定している状態です。ドライバに「90×50mm」などの用紙を登録し、このツールも同じ「長さ固定」を選んでください。寸法が印刷画面の一覧に出ないときは「システムダイアログを使用して印刷」（Ctrl+Shift+P）から選べます。<br>
+    感熱プリンターなので黒1色です。文字が薄いときはドライバの「印字濃度」を上げ、位置がずれるときは「ずれ補正」で調整してください。
+  </section>
+</aside>
+</main>
+</div>
+<div id="printArea"></div>
+<style id="pageCss"></style>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='kakaritsuke-sticker-v1';
+const DEF_TPL=['お薬のことはいつでもご相談ください','お困りのときは上記へお電話ください','他院の薬・市販薬・サプリも教えてください','受診のたびにこの手帳を見せてください','残薬があればお持ちください'].join('\n');
+const SHOP_DEF={shName:'みずほ薬局 茂原店',shAdr:'茂原市千代田町1-9-1',shTel:'0475-23-7788',shFax:'0475-26-0888',shHours:'月・火・水・金・土 8:30～13:00／14:30～18:00\n木 9:00～17:00'};
+const saveIds=['title','phOther','shName','shAdr','shTel','shFax','shHours','preset','w','h','pad','fmax','ox','oy','tpl','sPt','sDt','sAdr','sTel','sHrs','sMemo'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=v=>{if(!v)return '';const [y,m,d]=v.split('-');return `${y}/${+m}/${+d}`};
+
+function load(){
+  let s={};try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+  $('tpl').value=DEF_TPL;
+  for(const k in SHOP_DEF)$(k).value=SHOP_DEF[k];
+  for(const k of saveIds){if(!(k in s))continue;const el=$(k);if(el.type==='checkbox')el.checked=s[k];else el.value=s[k]}
+  if(s.ph){const r=document.querySelector(`input[name=ph][value="${CSS.escape(s.ph)}"]`);if(r)r.checked=true}
+  if(!$('preset').value){$('preset').value='auto'}
+  if($('preset').value==='auto')$('w').value=90;
+  $('dt').value=today();
+}
+const phVal=()=>document.querySelector('input[name=ph]:checked')?.value||'';
+function save(){
+  const s={};for(const k of saveIds){const el=$(k);s[k]=el.type==='checkbox'?el.checked:el.value}
+  s.ph=phVal();
+  try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}
+}
+function chips(){
+  const list=$('tpl').value.split('\n').map(t=>t.trim()).filter(Boolean);
+  $('chips').innerHTML=list.map((t,i)=>`<button type="button" data-i="${i}">＋ ${esc(t)}</button>`).join('');
+  $('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=list[b.dataset.i];const m=$('memo');m.value=(m.value&&!m.value.endsWith('\n')?m.value+'\n':m.value)+t;render()};
+}
+
+function labelHTML(){
+  const AUTO=$('preset').value==='auto',W=+$('w').value||90,H=AUTO?40:(+$('h').value||40),P=+$('pad').value||0,OX=+$('ox').value||0,OY=+$('oy').value||0;
+  const hd=Math.max(2.2,Math.min(4.2,H*.105)), nm=Math.max(2.4,Math.min(4.8,H*.12)), sm=Math.max(1.9,Math.min(3,H*.075));
+  const pt=$('pt').value.trim(), dt=fmtDate($('dt').value), pv=phVal(), ph=pv==='other'?$('phOther').value.trim():pv, shop=$('shName').value.trim();
+  $('phOther').hidden=pv!=='other';
+  const memo=$('memo').value.replace(/\s+$/,'');
+  const right=$('sPt').checked&&pt?esc(pt)+' 様':'';
+  let h=`<div class="lbl" style="width:${W}mm;height:${AUTO?'auto':H+'mm'};padding:${P}mm"><div class="in" style="transform:translate(${OX}mm,${OY}mm)">`;
+  h+=`<div class="hd" style="font-size:${hd}mm"><span>${esc($('title').value)}</span><small style="font-size:${sm}mm">${right}</small></div>`;
+  h+=`<div class="nm" style="font-size:${nm}mm">${esc(ph||'　')}${shop?` <span style="font-size:${sm}mm">／${esc(shop)}</span>`:''}</div>`;
+  const v=k=>$(k).value.trim();
+  const lines=[[$('sAdr').checked?v('shAdr'):'', $('sDt').checked&&dt?dt:''],[$('sTel').checked&&v('shTel')?'TEL '+v('shTel'):'', $('sTel').checked&&v('shFax')?'FAX '+v('shFax'):'']];
+  for(const line of lines){
+    const t=line.filter(Boolean).map(x=>`<b>${esc(x)}</b>`).join('');
+    if(t)h+=`<div class="inf" style="font-size:${sm}mm">${t}</div>`;
+  }
+  const hrs=$('sHrs').checked?v('shHours').split('\n').map(x=>x.trim()).filter(Boolean):[];
+  if(hrs.length)h+=`<div class="hrs" style="font-size:${sm}mm"><span>営業時間</span><div>${hrs.map(x=>`<div>${esc(x)}</div>`).join('')}</div></div>`;
+  if($('sMemo').checked&&memo)h+=`<div class="memo"${AUTO?' style="flex:none"':''}>${esc(memo)}</div>`;
+  return {html:h+'</div></div>',W,H,AUTO};
+}
+
+let fitted='';
+function render(){
+  let {html,W,H,AUTO}=labelHTML();
+  const prev=$('prev');prev.innerHTML=html;
+  const lbl=prev.firstChild, memo=lbl.querySelector('.memo'), msg=$('msg'), pxmm=96/25.4;
+  let ok=true, size=0;
+  $('h').disabled=AUTO;
+  if(AUTO){
+    size=+$('fmax').value||10;
+    if(memo)memo.style.fontSize=size+'pt';
+    H=Math.max(25,Math.ceil(lbl.offsetHeight/pxmm+.5));
+    lbl.style.height=H+'mm';$('h').value=H;
+  }else if(memo){
+    const max=+$('fmax').value||10, min=6;
+    for(size=max;size>=min;size-=.5){memo.style.fontSize=size+'pt';if(memo.scrollHeight<=memo.clientHeight+1)break}
+    if(size<min){size=min;memo.style.fontSize=min+'pt';ok=false}
+  }
+  const inner=lbl.querySelector('.in');
+  if(inner.scrollHeight>inner.clientHeight+1)ok=false;
+  msg.className=ok?'':'ng';
+  msg.textContent=AUTO?`長さ ${H}mm で印刷します（メモ ${size}pt）`:ok?(memo?`メモは ${size}pt で収まっています`:'メモなしで印字します'):'入りきりません。メモを短くするか、シールを大きくしてください';
+  // 実寸比でステージに収める
+  const st=$('stage');
+  const sc=Math.min((st.clientWidth-32)/(W*pxmm),(st.clientHeight-40)/(H*pxmm),4);
+  prev.style.transform=`scale(${sc})`;
+  $('dim').textContent=`${W} × ${H} mm`;
+  fitted=lbl.outerHTML;
+  $('pageCss').textContent=`@page{size:${W}mm ${H}mm;margin:0}@media print{html,body{margin:0;background:#fff}#app{display:none!important}#printArea{display:block!important}#printArea .lbl{break-after:page;page-break-after:always}#printArea .lbl:last-child{break-after:auto;page-break-after:auto}}`;
+  save();
+}
+
+load();chips();render();
+document.addEventListener('input',e=>{
+  if(e.target.id==='tpl')chips();
+  if(e.target.name==='ph'&&e.target.value==='other')setTimeout(()=>$('phOther').focus());
+  if(e.target.id==='preset'&&e.target.value!=='custom'&&e.target.value!=='auto'){const [w,h]=e.target.value.split(',');$('w').value=w;$('h').value=h}
+  if((e.target.id==='w'||e.target.id==='h')&&$('preset').value!=='auto')$('preset').value=[...$('preset').options].some(o=>o.value===$('w').value+','+$('h').value)?$('w').value+','+$('h').value:'custom';
+  render();
+});
+document.addEventListener('change',render);
+new ResizeObserver(render).observe($('stage'));
+document.fonts&&document.fonts.ready.then(render);
+$('shReset').onclick=()=>{for(const k in SHOP_DEF)$(k).value=SHOP_DEF[k];render()};
+$('clear').onclick=()=>{$('memo').value='';$('pt').value='';render();$('memo').focus()};
+$('print').onclick=()=>{
+  render();
+  const n=Math.max(1,Math.min(50,+$('copies').value||1));
+  $('printArea').innerHTML=Array(n).fill(fitted).join('');
+  try{window.print()}catch(e){$('msg').className='ng';$('msg').textContent='この画面では印刷できません。ファイルをChromeで直接開いてください'}
+};
+}
+</script>
+</body>
+</html>
